@@ -5,12 +5,20 @@ from urllib.parse import urlparse
 from dotenv import load_dotenv
 
 
-def is_shorten_link(link):
-    parsed = urlparse(link)
-    is_short = False
-    if parsed.netloc == 'vk.cc':
-        is_short = True
-    return is_short
+def is_shorten_link(link, access_token):
+    url = 'https://api.vk.com/method/utils.checkLink'
+
+    payload = {
+        'access_token': access_token,
+        'url': link,
+        'v': '5.199'
+    }
+
+    response = requests.post(url, params=payload)
+    response.raise_for_status()
+    response_data = response.json()
+    is_short_link = response_data['response']['link'] != link
+    return is_short_link
 
 
 def shorten_link(access_token, link):
@@ -24,15 +32,15 @@ def shorten_link(access_token, link):
 
     response = requests.post(url, params=payload)
     response.raise_for_status()
-    data = response.json()
-    short_link = data['response']['short_url']
+    response_data = response.json()
+    short_link = response_data['response']['short_url']
     return short_link
 
 
 def count_clicks(access_token, link):
     url = 'https://api.vk.com/method/utils.getLinkStats'
-    parsed = urlparse(link)
-    path = parsed.path[1:]
+    parsed_link = urlparse(link)
+    path = parsed_link.path[1:]
 
     payload = {
         'access_token': access_token,
@@ -44,31 +52,30 @@ def count_clicks(access_token, link):
 
     response = requests.post(url, params=payload)
     response.raise_for_status()
-    data = response.json()
-    clicks = data['response']['stats'][0]['views']
+    response_data = response.json()
+    clicks = response_data['response']['stats'][0]['views']
     return clicks
 
 
 def main():
     load_dotenv()
-    access_token = os.getenv('ACCESS_TOKEN')
+    access_token = os.environ['VK_ACCESS_TOKEN']
     link = input('Ссылка для сокращения: ')
-    is_short = is_shorten_link(link)
+    link_is_short = is_shorten_link(link, access_token)
 
-    if is_short == False:
-        try:
-            short_link = shorten_link(access_token, link)
-            print('Короткая ссылка: ', short_link)
-        except KeyError:
-            print('Некорректная ссылка')
-    else:
+    if link_is_short:
         try:
             clicks = count_clicks(access_token, link)
             print("Количество переходов по ссылке: ", clicks)
         except NameError:
             print('Не удалось сократить ссылку')
+    else:
+        try:
+            short_link = shorten_link(access_token, link)
+            print('Короткая ссылка: ', short_link)
+        except KeyError:
+            print('Некорректная ссылка')
 
 
 if __name__ == '__main__':
     main()
-
